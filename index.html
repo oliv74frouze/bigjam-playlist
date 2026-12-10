@@ -97,7 +97,6 @@ dialog .row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
  <div class="tools">
   <select id="f" aria-label="Filtrer"><option value="all">Tous les morceaux</option><option value="mine">Mes morceaux</option><option value="gaps">Il manque du monde</option><option value="full">Complets</option></select>
   <select id="so" aria-label="Trier"><option value="added">Derniers ajoutés</option><option value="fill">Les plus remplis</option><option value="alpha">A → Z</option></select>
-  <button id="allInst" class="ghost" type="button"></button>
   <span class="sp"></span>
   <button id="editS" class="ghost" type="button">Modifier la soirée</button>
  </div>
@@ -162,7 +161,7 @@ const db={
   const row=t==='signups'?match:(T[t].get(match.id||match.name)||match);applyRow(t,'DELETE',row);saveDemo()}
 };
 
-let soirees=[],people=[],songs=[],cur=null,me=ls.get('bigjam.me')||'',allInst=false,loaded=false;
+let soirees=[],people=[],songs=[],cur=null,me=ls.get('bigjam.me')||'',allInst=true,loaded=false;
 const open=new Set();
 function status(t,kind){const e=$('#status');e.textContent=t||'';e.className='status'+(kind?' '+kind:'')}
 function fail(e){console.error(e);const m=String((e&&(e.message||e.code))||'');
@@ -217,9 +216,8 @@ function draw(){const s=curS();
  $('#sMeta').innerHTML=s?[s.date?'Soirée du '+esc(s.date):(s.pool?'Réservoir de morceaux':''),/^https:\/\//.test(s.link||'')?`<a href="${esc(s.link)}" target="_blank" rel="noopener">Playlist Spotify</a>`:''].filter(Boolean).join(' · '):'';
  const insts=(s&&s.instruments&&s.instruments.length)?s.instruments:DEF_INST;
  const used=new Set();songs.forEach(x=>Object.entries(x.slots||{}).forEach(([k,v])=>{if(names(v).length)used.add(k)}));
- const vis=insts.filter(i=>allInst||CORE.includes(i)||used.has(i)),hid=insts.length-vis.length,b=$('#allInst');
- b.hidden=!allInst&&!hid;b.textContent=allInst?"Moins d'instruments":`+ ${hid} instrument${hid>1?'s':''}`;
- const full=songs.filter(x=>!missing(x).length).length,who=new Set();songs.forEach(x=>Object.values(x.slots||{}).forEach(v=>names(v).forEach(n=>who.add(n))));
+ const vis=insts.filter(i=>allInst||CORE.includes(i)||used.has(i));
+  const full=songs.filter(x=>!missing(x).length).length,who=new Set();songs.forEach(x=>Object.values(x.slots||{}).forEach(v=>names(v).forEach(n=>who.add(n))));
  $('#stats').innerHTML=`<div><b>${songs.length}</b><span>morceaux</span></div><div><b>${full}</b><span>complets</span></div><div><b>${who.size}</b><span>zicos inscrits</span></div>`;
  const f=$('#f').value,so=$('#so').value;
  let L=songs.filter(x=>{if(f==='mine')return !!me&&(x.by===me||Object.values(x.slots||{}).some(v=>names(v).includes(me)));
@@ -239,7 +237,6 @@ $('#grid').onclick=async e=>{const b=e.target.closest('button[data-act]');if(!b)
  const i=b.dataset.i,on=names((x.slots||{})[i]).includes(me),row={song:id,instrument:i,name:me};
  b.disabled=true;run(on?db.del('signups',row):db.ins('signups',[row]))};
 ['#f','#so'].forEach(s=>$(s).addEventListener('input',render));
-$('#allInst').onclick=()=>{allInst=!allInst;render()};
 
 $('#addSong').onsubmit=async e=>{e.preventDefault();if(!cur)return;const t=$('#nt').value.trim().replace(/\s+/g,' ');if(!t)return;
  if(!me){await pickMe();if(!me)return}
