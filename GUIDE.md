@@ -28,3 +28,9 @@ Pour chaque musicien : ouvrir le lien, choisir son nom dans « Je suis » (ou «
 - **Dépôt public :** le code de la page et les prénoms de l'import Excel sont visibles sur GitHub. La clé « anon » est faite pour être publique. Les données vivantes, elles, sont dans Supabase.
 - **Sauvegarde :** Supabase > Table Editor > chaque table > **Export to CSV**.
 - Sans URL ni clé, la page tourne en **mode démo** (bandeau jaune) : rien n'est partagé.
+
+## Admins (Nico et Arnaud)
+
+- Quand on choisit « Nico » ou « Arnaud » dans « Je suis », on voit toutes les listes (onglets), on peut créer une soirée, la modifier ou la supprimer, et copier un morceau d'une soirée à une autre.
+- Les autres voient seulement la liste en cours : la plus récente, celle qui est en premier dans les onglets. Une nouvelle soirée créée par un admin devient donc la liste en cours pour tout le monde.
+- Ce n'est pas un mot de passe : quelqu'un qui choisirait « Nico » dans la liste verrait aussi les onglets. La liste des admins est en haut du script (`ADMINS`).

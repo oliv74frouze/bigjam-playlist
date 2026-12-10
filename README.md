@@ -1,4 +1,4 @@
-# Playlist BiG Jam
+# Big Jam
 
 Page en ligne : https://oliv74frouze.github.io/bigjam-playlist/
 
