@@ -1,4 +1,4 @@
-// Big Jam : envoie une notification à chaque nouveau morceau.
+// BiG Jam : envoie une notification à chaque nouveau morceau.
 // Les clés VAPID sont créées au premier appel et rangées dans la table bigjam_secret.
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -73,8 +73,8 @@ Deno.serve(async (req) => {
       const subs = await db.from("bigjam_push").select("endpoint,sub,name");
       if (subs.error) throw subs.error;
       const payload = JSON.stringify({
-        title: "Big Jam : nouveau morceau" + (so.data?.name ? " (" + so.data.name + ")" : ""),
-        body: song.title + (song.proposed_by ? ", proposé par " + song.proposed_by : ""),
+        title: (song.proposed_by ? song.proposed_by + " a proposé un morceau" : "Nouveau morceau proposé"),
+        body: song.title + (so.data?.name ? " · " + so.data.name : ""),
         url: SITE,
         tag: "song-" + song.id,
       });
