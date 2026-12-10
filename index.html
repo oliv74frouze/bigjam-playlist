@@ -18,6 +18,8 @@ h1{font:400 clamp(44px,8vw,84px)/.95 Anton,Impact,sans-serif;margin:0;letter-spa
 .sub{margin:6px 0 0;font-weight:500;opacity:.92}
 .me{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .me label{font-weight:600}
+.bell{min-height:44px;border-radius:10px;border:1px solid #fff;background:none;color:#fff;padding:0 12px;font-weight:600}.bell.on{background:#fff;color:#000}.bell[hidden]{display:none}
+.tip{background:var(--soft);border-bottom:1px solid var(--line);padding:10px max(4vw,16px);font-size:14px}.tip[hidden]{display:none}
 .me select{min-height:44px;border-radius:10px;border:0;padding:0 12px;background:#fff;color:#16161a;font-size:16px;max-width:60vw}
 .demo{background:var(--hl);color:var(--hlink);padding:10px max(4vw,16px);font-size:14px}
 .tabs{display:flex;gap:6px;padding:10px max(4vw,16px);background:var(--soft);border-bottom:1px solid var(--line);overflow-x:auto}
@@ -81,9 +83,10 @@ dialog .row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 </style></head><body>
 <header class="band top">
  <div><h1><img class="logo" src="logo.png" alt="Big Jam, Bands In Gardouch" width="600" height="308"></h1><p class="sub">Propose un morceau, coche ce que tu peux jouer.</p></div>
- <div class="me"><label for="meSel">Je suis</label><select id="meSel"><option value="">Choisis ton nom</option></select></div>
+ <div class="me"><label for="meSel">Je suis</label><select id="meSel"><option value="">Choisis ton nom</option></select><button id="bell" class="bell" type="button" hidden>🔔 Notifications</button></div>
 </header>
 <div id="demo" class="demo" hidden>Mode démo : les données restent dans ce navigateur. Branchez Supabase pour partager la playlist avec tout le groupe (voir GUIDE.md).</div>
+<div id="tip" class="tip" role="status" hidden></div>
 <nav class="tabs" id="tabs" aria-label="Soirées"></nav>
 <main class="band">
  <div class="head"><div><h2 id="sTitle">Chargement…</h2><p id="sMeta" class="meta"></p></div><div class="stats" id="stats"></div></div>
@@ -187,13 +190,13 @@ function ask(title,fields,opts={}){return new Promise(res=>{const d=$('#dlg'),f=
 const confirmDel=async what=>(await ask('Supprimer ?',[],{text:what,ok:'Supprimer'}))!==null;
 
 function setMe(n){n=(n||'').trim().slice(0,40);if(!n)return;
- const known=allNames().find(x=>norm(x)===norm(n));me=known||n;ls.set('bigjam.me',me);applyRole();
+ const known=allNames().find(x=>norm(x)===norm(n));me=known||n;ls.set('bigjam.me',me);applyRole();push.rename();
  if(!people.some(x=>norm(x)===norm(me)))run(db.ins('people',[{name:me}]));
  renderMe();render()}
 async function pickMe(){const r=await ask('Qui es-tu ?',[{id:'n',label:'Ton prénom (comme dans la liste)',list:1,ph:'ex. Nico'}],{ok:"C'est moi"});if(r&&r.n)setMe(r.n)}
 function applyRole(){document.body.classList.toggle('admin',isAdmin());if(!isAdmin()&&cur&&cur!==current()){cur=null;refresh()}}
 function renderMe(){const s=$('#meSel');s.innerHTML=`<option value="">Choisis ton nom</option>${allNames().map(n=>`<option${n===me?' selected':''}>${esc(n)}</option>`).join('')}<option value="__new">+ Ajouter mon nom</option>`}
-$('#meSel').onchange=e=>{const v=e.target.value;if(v==='__new'){renderMe();pickMe()}else{me=v;ls.set('bigjam.me',me);applyRole();render()}};
+$('#meSel').onchange=e=>{const v=e.target.value;if(v==='__new'){renderMe();pickMe()}else{me=v;ls.set('bigjam.me',me);applyRole();render();push.rename()}};
 
 function renderTabs(){const L=sorted();let h='<button class="tab new" id="newS">+ Nouvelle soirée</button><span class="tabsep"></span>',sep=false;
  L.forEach(s=>{if(s.pool&&!sep){h+='<span class="tabsep"></span>';sep=true}
@@ -241,7 +244,7 @@ $('#allInst').onclick=()=>{allInst=!allInst;render()};
 $('#addSong').onsubmit=async e=>{e.preventDefault();if(!cur)return;const t=$('#nt').value.trim().replace(/\s+/g,' ');if(!t)return;
  if(!me){await pickMe();if(!me)return}
  if(songs.some(x=>norm(x.title)===norm(t))){status('« '+t+' » est déjà dans la liste de cette soirée.');return}
- run(db.ins('songs',[{id:newId('g'),soiree:cur,title:t.slice(0,140),proposed_by:me,created:Date.now()}]));
+ const nid=newId('g');run(db.ins('songs',[{id:nid,soiree:cur,title:t.slice(0,140),proposed_by:me,created:Date.now()}]).then(()=>push.notify(nid)));
  $('#nt').value='';status('Morceau ajouté. Coche maintenant ce que tu peux y jouer.')};
 
 async function editSong(x){const others=isAdmin()?sorted().filter(s=>s.id!==cur):[];
@@ -265,6 +268,39 @@ $('#editS').onclick=async()=>{const s=curS();if(!s)return;
  const ins=[...new Set(r.i.split(',').map(x=>x.trim()).filter(Boolean))].slice(0,30);
  run(db.upd('soirees',s.id,{name:r.n.slice(0,60)||s.name,day:r.d.slice(0,20),link:/^https:\/\//.test(r.l)?r.l.slice(0,300):'',instruments:ins.length?ins:DEF_INST}))};
 
+/* ---------- Notifications (Web Push via la fonction Supabase "bigjam-push") ---------- */
+const push=(()=>{
+ const ok=live&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ const call=async body=>{const {data,error}=await sb.functions.invoke('bigjam-push',{body});if(error)throw error;return data};
+ const b64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+ let reg=null,sub=null;const bell=$('#bell'),tip=$('#tip');
+ const show=()=>{bell.hidden=false;bell.classList.toggle('on',!!sub);bell.textContent=sub?'🔔 Notifs activées':'🔔 Activer les notifs';bell.setAttribute('aria-pressed',!!sub)};
+ const say=(t)=>{tip.textContent=t;tip.hidden=!t};
+ async function init(){
+  if(!live)return;
+  if(!ok){if(ios&&!installed){bell.hidden=false;bell.textContent='🔔 Notifications';bell.onclick=()=>say("Sur iPhone : touche Partager (le carré avec la flèche) puis « Sur l'écran d'accueil ». Ouvre ensuite Big Jam depuis son icône et touche « Activer les notifs ».")}return}
+  try{reg=await navigator.serviceWorker.register('sw.js');sub=await reg.pushManager.getSubscription();
+   if(sub&&Notification.permission==='granted')call({action:'subscribe',sub:sub.toJSON(),name:me}).catch(()=>{});
+  }catch(e){console.error(e);return}
+  show();bell.onclick=toggle}
+ async function toggle(){bell.disabled=true;say('');
+  try{
+   if(sub){const ep=sub.endpoint;await sub.unsubscribe().catch(()=>{});sub=null;await call({action:'unsubscribe',endpoint:ep}).catch(()=>{});say('Notifications désactivées sur cet appareil.')}
+   else{const p=await Notification.requestPermission();
+    if(p!=='granted'){say(p==='denied'?"Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur, puis réessaie.":'Notifications non activées.');return}
+    const {key}=await call({action:'key'});
+    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(key)});
+    await call({action:'subscribe',sub:sub.toJSON(),name:me});
+    say('Notifications activées : tu seras prévenu à chaque nouveau morceau.')}
+  }catch(e){console.error(e);say("Impossible d'activer les notifications sur cet appareil.")}
+  finally{bell.disabled=false;show()}}
+ return{init,
+  rename(){if(sub)call({action:'subscribe',sub:sub.toJSON(),name:me}).catch(()=>{})},
+  notify(id){if(live)call({action:'notify',song:id}).catch(e=>console.error('notify',e))}};
+})();
+
 function refresh(){
  soirees=[...T.soirees.values()].map(d=>({id:d.id,name:String(d.name||'Soirée'),date:String(d.day||''),order:d.ord||0,link:String(d.link||''),pool:!!d.pool,instruments:Array.isArray(d.instruments)&&d.instruments.length?d.instruments.map(String):DEF_INST}));
  people=[...T.people.keys()];
@@ -282,6 +318,7 @@ window.addEventListener('hashchange',()=>select(location.hash.slice(1)));
 document.body.classList.toggle('admin',isAdmin());renderMe();render();
 if(SUPABASE_URL&&!window.supabase)status("La bibliothèque Supabase n'a pas pu se charger. Vérifie ta connexion.",'err');
 let tick=null;
+push.init();
 db.load().then(()=>{loaded=true;refresh();db.listen(()=>{clearTimeout(tick);tick=setTimeout(refresh,60)})})
  .catch(e=>{loaded=true;fail(e)});
 }
