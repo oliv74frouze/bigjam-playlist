@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Big Jam</title>
-<meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-title" content="Big Jam"><meta name="application-name" content="Big Jam"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>BiG Jam</title>
+<meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-title" content="BiG Jam"><meta name="application-name" content="BiG Jam"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -82,7 +82,7 @@ dialog .row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 @media(prefers-reduced-motion:no-preference){.chip.me{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.85)}to{transform:none}}}
 </style></head><body>
 <header class="band top">
- <div><h1><img class="logo" src="logo.png" alt="Big Jam, Bands In Gardouch" width="600" height="308"></h1><p class="sub">Propose un morceau, coche ce que tu peux jouer.</p></div>
+ <div><h1><img class="logo" src="logo.png" alt="BiG Jam, Bands In Gardouch" width="600" height="308"></h1><p class="sub">Propose un morceau, coche ce que tu peux jouer.</p></div>
  <div class="me"><label for="meSel">Je suis</label><select id="meSel"><option value="">Choisis ton nom</option></select><button id="bell" class="bell" type="button" hidden>🔔 Notifications</button></div>
 </header>
 <div id="demo" class="demo" hidden>Mode démo : les données restent dans ce navigateur. Branchez Supabase pour partager la playlist avec tout le groupe (voir GUIDE.md).</div>
@@ -280,7 +280,7 @@ const push=(()=>{
  const say=(t)=>{tip.textContent=t;tip.hidden=!t};
  async function init(){
   if(!live)return;
-  if(!ok){if(ios&&!installed){bell.hidden=false;bell.textContent='🔔 Notifications';bell.onclick=()=>say("Sur iPhone : touche Partager (le carré avec la flèche) puis « Sur l'écran d'accueil ». Ouvre ensuite Big Jam depuis son icône et touche « Activer les notifs ».")}return}
+  if(!ok){if(ios&&!installed){bell.hidden=false;bell.textContent='🔔 Notifications';bell.onclick=()=>say("Sur iPhone : touche Partager (le carré avec la flèche) puis « Sur l'écran d'accueil ». Ouvre ensuite BiG Jam depuis son icône et touche « Activer les notifs ».")}return}
   try{reg=await navigator.serviceWorker.register('sw.js');sub=await reg.pushManager.getSubscription();
    if(sub&&Notification.permission==='granted')call({action:'subscribe',sub:sub.toJSON(),name:me}).catch(()=>{});
   }catch(e){console.error(e);return}
