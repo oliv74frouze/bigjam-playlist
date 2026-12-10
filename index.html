@@ -272,13 +272,15 @@ const push=(()=>{
  const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
  const call=async body=>{const {data,error}=await sb.functions.invoke('bigjam-push',{body});if(error)throw error;return data};
  const b64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
- let reg=null,sub=null;const bell=$('#bell'),tip=$('#tip');
+ let reg=null,sub=null;
+ const clearBadge=()=>{try{navigator.clearAppBadge&&navigator.clearAppBadge().catch(()=>{});navigator.serviceWorker.ready.then(r=>r.active&&r.active.postMessage('clear-badge'))}catch(e){}};
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&reg)clearBadge()});const bell=$('#bell'),tip=$('#tip');
  const show=()=>{bell.hidden=false;bell.classList.toggle('on',!!sub);bell.textContent=sub?'🔔 Notifs activées':'🔔 Activer les notifs';bell.setAttribute('aria-pressed',!!sub)};
  const say=(t)=>{tip.textContent=t;tip.hidden=!t};
  async function init(){
   if(!live)return;
   if(!ok){if(ios&&!installed){bell.hidden=false;bell.textContent='🔔 Notifications';bell.onclick=()=>say("Sur iPhone : touche Partager (le carré avec la flèche) puis « Sur l'écran d'accueil ». Ouvre ensuite BiG Jam depuis son icône et touche « Activer les notifs ».")}return}
-  try{reg=await navigator.serviceWorker.register('sw.js');sub=await reg.pushManager.getSubscription();
+  try{reg=await navigator.serviceWorker.register('sw.js');clearBadge();sub=await reg.pushManager.getSubscription();
    if(sub&&Notification.permission==='granted')call({action:'subscribe',sub:sub.toJSON(),name:me}).catch(()=>{});
   }catch(e){console.error(e);return}
   show();bell.onclick=toggle}
