@@ -34,3 +34,9 @@ Pour chaque musicien : ouvrir le lien, choisir son nom dans « Je suis » (ou «
 - Quand on choisit « Nico » ou « Arnaud » dans « Je suis », on voit toutes les listes (onglets), on peut créer une soirée, la modifier ou la supprimer, et copier un morceau d'une soirée à une autre.
 - Les autres voient seulement la liste en cours : la plus récente, celle qui est en premier dans les onglets. Une nouvelle soirée créée par un admin devient donc la liste en cours pour tout le monde.
 - Ce n'est pas un mot de passe : quelqu'un qui choisirait « Nico » dans la liste verrait aussi les onglets. La liste des admins est en haut du script (`ADMINS`).
+
+## Notifications
+
+- Chacun touche « 🔔 Activer les notifs » en haut de la page et accepte. Il reçoit ensuite une notification à chaque nouveau morceau (sauf pour ceux qu'il propose lui-même).
+- **iPhone :** il faut d'abord ajouter Big Jam à l'écran d'accueil (Partager > « Sur l'écran d'accueil »), l'ouvrir depuis l'icône, puis activer les notifs. Apple ne permet pas les notifications depuis Safari directement.
+- Côté Supabase : fonction `bigjam-push` (Edge Functions) et tables `bigjam_push`, `bigjam_secret`, `bigjam_notified` (fichier `push.sql`), inaccessibles avec la clé publique.

@@ -19,3 +19,4 @@ alter table public.bigjam_secret   enable row level security;
 alter table public.bigjam_notified enable row level security;
 revoke all on public.bigjam_push, public.bigjam_secret, public.bigjam_notified from anon, authenticated;
 grant all on public.bigjam_push, public.bigjam_secret, public.bigjam_notified to service_role;
+grant select on public.bigjam_songs, public.bigjam_soirees to service_role;
