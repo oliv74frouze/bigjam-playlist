@@ -103,7 +103,7 @@ dialog .row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
  <p id="status" class="status" role="status"></p>
  <div class="scroll"><table class="grid" id="grid"></table></div>
  <details class="rules"><summary>Les règles du jeu</summary>
-  <p>Je propose des morceaux qui me paraissent intéressants à jouer ensemble.<br>Je me positionne sur les morceaux et instruments que je <b>peux</b> jouer (et non pas que je <b>veux</b> jouer), afin de pouvoir tourner le cas échéant.<br>Il peut y avoir plusieurs noms par instrument. Un morceau est « complet » quand il a au moins un chant, une batterie, une basse et une guitare ou un clavier.</p>
+  <p>Je propose des morceaux qui me paraissent intéressants à jouer ensemble.<br>Je me positionne sur les morceaux et instruments que je <b>peux</b> jouer (et non pas que je <b>veux</b> jouer), afin de pouvoir tourner le cas échéant.<br>Il peut y avoir plusieurs noms par instrument. Un morceau est « complet » quand il a au moins un chant, une batterie, une basse, une guitare rythmique, une guitare solo et un clavier.</p>
  </details>
 </main>
 <dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
@@ -171,8 +171,8 @@ const sorted=()=>[...soirees].sort((a,b)=>(!!a.pool-!!b.pool)||((a.order??0)-(b.
 const current=()=>(sorted().find(s=>!s.pool)||sorted()[0]||{}).id;
 const curS=()=>soirees.find(x=>x.id===cur);
 function missing(s){const sl=s.slots||{},f=i=>names(sl[i]).length>0,m=[];
- if(!f('Chant')&&!f('Chant 2'))m.push('chant');if(!f('Batterie'))m.push('batterie');if(!f('Basse'))m.push('basse');
- if(!['Guitare Rythmique','Guitare Solo','Clavier'].some(f))m.push('guitare ou clavier');return m}
+ if(!f('Chant')&&!f('Chant 2'))m.push('chant');
+ [['Batterie','batterie'],['Basse','basse'],['Guitare Rythmique','guitare rythmique'],['Guitare Solo','guitare solo'],['Clavier','clavier']].forEach(([i,l])=>{if(!f(i))m.push(l)});return m}
 const fill=s=>Object.values(s.slots||{}).filter(v=>names(v).length).length;
 function allNames(){const set=new Set(people);songs.forEach(s=>Object.values(s.slots||{}).forEach(v=>names(v).forEach(n=>set.add(n))));if(me)set.add(me);return [...set].sort((a,b)=>a.localeCompare(b,'fr'))}
 
