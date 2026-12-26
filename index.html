@@ -28,7 +28,8 @@ h1{font:400 clamp(44px,8vw,84px)/.95 Anton,Impact,sans-serif;margin:0;letter-spa
 .tab[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tab[aria-current=true] small{color:inherit;opacity:.7}
 .tab.pool{border-style:dashed}.tabsep{flex:none;width:1px;background:var(--line);margin:4px 6px}
 .tab.cur{font-weight:700}
-body:not(.admin) .tabs,body:not(.admin) #editS,body:not(.admin) #ppl{display:none}
+body:not(.admin) .tabs,body:not(.admin) #editS,body:not(.admin) #ppl,body:not(.admin) #csvB{display:none}
+.prev{margin:0 0 8px;padding:10px 12px;background:var(--soft);border-radius:10px;font-size:14px}
 .plist{list-style:none;margin:0 0 12px;padding:0;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:10px}.plist li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}.plist li:last-child{border:0}.plist span{flex:1}.plist small{color:var(--mut)}.plist button{min-height:36px}
 .padd{display:flex;gap:8px}.padd input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px}
 .tab.new{color:var(--red);border-color:var(--red)}
@@ -102,6 +103,7 @@ dialog .row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
   <span class="sp"></span>
   <button id="editS" class="ghost" type="button">Modifier la soirée</button>
   <button id="ppl" class="ghost" type="button">Gérer les musiciens</button>
+  <button id="csvB" class="ghost" type="button">Importer le Google Sheet</button><input id="csvF" type="file" accept=".csv,text/csv" hidden>
  </div>
  <p id="status" class="status" role="status"></p>
  <div class="scroll"><table class="grid" id="grid"></table></div>
@@ -326,6 +328,48 @@ function peopleDlg(){if(!isAdmin())return;const d=$('#dlg'),f=$('#dlgForm');
    try{await removePerson(n,a==='all');refresh();draw('« '+n+' » retiré'+(a==='all'?', inscriptions effacées.':'.'))}catch(err){fail(err);draw()}})};
  draw();d.oncancel=null;if(!d.open)d.showModal()}
 $('#ppl').onclick=peopleDlg;
+
+/* ---------- Import CSV du Google Sheet (admins) : ajoute ce qui manque, n'efface rien ---------- */
+function parseCSV(t){const rows=[];let row=[],f='',q=false;t=t.replace(/^\uFEFF/,'');
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
+ if(f||row.length){row.push(f);rows.push(row)}return rows}
+const tkey=t=>norm(t).replace(/[«»"“”'’`]/g,'').replace(/[–—-]/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+function readSheet(text){const rows=parseCSV(text),h=rows.findIndex(r=>norm(r[0])==='titre');if(h<0)throw new Error('Ligne « Titre » introuvable dans le fichier.');
+ const head=rows[h],cols=[];for(let c=1;c<head.length;c++){const n=head[c].trim();if(!n||/^nb |^no /i.test(norm(n)))break;cols.push([c,n])}
+ const songs=[];rows.slice(h+1).forEach(r=>{const title=(r[0]||'').trim().replace(/\s+/g,' ');if(!title)return;
+  const sl=[];cols.forEach(([c,inst])=>String(r[c]||'').split(/[,;\/]/).map(x=>x.trim()).filter(Boolean).forEach(n=>sl.push([inst,n.slice(0,40)])));songs.push({title:title.slice(0,140),sl})});
+ return {insts:cols.map(x=>x[1]),songs}}
+async function importSheet(file){
+ let data;try{data=readSheet(await file.text())}catch(e){return ask('Import impossible',[],{text:e.message||String(e),ok:'OK'})}
+ if(!data.songs.length)return ask('Import impossible',[],{text:'Aucun morceau trouvé dans le fichier.',ok:'OK'});
+ const opts=[['__new','Nouvelle soirée…'],...sorted().map(s=>[s.id,s.name+(s.date?' ('+s.date+')':'')])];
+ const r=await ask('Importer le Google Sheet',[{id:'t',label:'Ajouter à',type:'select',value:cur||'__new',options:opts},{id:'n',label:'Si nouvelle soirée : thème',ph:'ex. Couleurs'},{id:'d',label:'Si nouvelle soirée : date',ph:'ex. 16/01'}],
+  {ok:'Voir ce qui sera ajouté',text:data.songs.length+' morceaux trouvés dans le fichier. Rien de ce qui est déjà dans l’appli ne sera effacé ni doublé.'});
+ if(!r)return;let sid=r.t,isNew=sid==='__new';
+ if(isNew&&!r.n)return ask('Import annulé',[],{text:'Donne un thème à la nouvelle soirée.',ok:'OK'});
+ const known=new Map();if(!isNew)for(const g of T.songs.values())if(g.soiree===sid)known.set(tkey(g.title),g.id);
+ const have=new Set([...T.signups.values()].map(u=>u.song+'\u0001'+u.instrument+'\u0001'+norm(u.name)));
+ const pplKey=new Map(people.map(n=>[norm(n),n]));const newPeople=new Map();
+ const base=Date.now()-60*60*1000;let addS=[],addU=[],dup=0;
+ data.songs.forEach((x,i)=>{let id=known.get(tkey(x.title));if(id)dup++;else{id=newId('g');known.set(tkey(x.title),id);addS.push({id,soiree:null,title:x.title,proposed_by:'',created:base+i})}
+  x.sl.forEach(([inst,n])=>{const nm=pplKey.get(norm(n))||newPeople.get(norm(n))||n;if(!pplKey.has(norm(n)))newPeople.set(norm(n),nm);
+   const k=id+'\u0001'+inst+'\u0001'+norm(nm);if(!have.has(k)){have.add(k);addU.push({song:id,instrument:inst,name:nm})}})});
+ const tgt=soirees.find(s=>s.id===sid),cur_i=isNew?DEF_INST:(tgt.instruments||DEF_INST),extra=data.insts.filter(i=>!cur_i.includes(i));
+ const ok2=await ask('Confirmer l’import',[],{ok:'Importer',text:`${isNew?'Nouvelle soirée « '+r.n+' »':'Soirée « '+tgt.name+' »'} : ${addS.length} morceau(x) à ajouter, ${dup} déjà présent(s), ${addU.length} inscription(s) à ajouter`+(newPeople.size?`, ${newPeople.size} nouveau(x) nom(s) : ${[...newPeople.values()].join(', ')}`:'')+(extra.length?`, instrument(s) ajouté(s) : ${extra.join(', ')}`:'')+'. Pas de notification envoyée pour ces morceaux.'});
+ if(ok2===null)return;
+ try{
+  if(isNew){sid=newId('s');const min=Math.min(0,...soirees.filter(s=>!s.pool).map(s=>s.order??0));
+   await db.ins('soirees',[{id:sid,name:r.n.slice(0,60),day:(r.d||'').slice(0,20),ord:min-1,instruments:[...new Set([...DEF_INST,...extra])],link:'',pool:false}])}
+  else if(extra.length)await db.upd('soirees',sid,{instruments:[...cur_i,...extra]});
+  addS.forEach(x=>x.soiree=sid);
+  if(newPeople.size)await db.ins('people',[...newPeople.values()].map(name=>({name})));
+  await db.ins('songs',addS);await db.ins('signups',addU);
+  refresh();select(sid);status(`Import terminé : ${addS.length} morceau(x) et ${addU.length} inscription(s) ajoutés.`)
+ }catch(e){fail(e)}}
+$('#csvB').onclick=()=>{$('#csvF').value='';$('#csvF').click()};
+$('#csvF').onchange=e=>{const f=e.target.files[0];if(f)importSheet(f)};
 
 function refresh(){
  soirees=[...T.soirees.values()].map(d=>({id:d.id,name:String(d.name||'Soirée'),date:String(d.day||''),order:d.ord||0,link:String(d.link||''),pool:!!d.pool,instruments:Array.isArray(d.instruments)&&d.instruments.length?d.instruments.map(String):DEF_INST}));
