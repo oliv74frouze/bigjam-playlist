@@ -28,7 +28,9 @@ h1{font:400 clamp(44px,8vw,84px)/.95 Anton,Impact,sans-serif;margin:0;letter-spa
 .tab[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tab[aria-current=true] small{color:inherit;opacity:.7}
 .tab.pool{border-style:dashed}.tabsep{flex:none;width:1px;background:var(--line);margin:4px 6px}
 .tab.cur{font-weight:700}
-body:not(.admin) .tabs,body:not(.admin) #editS{display:none}
+body:not(.admin) .tabs,body:not(.admin) #editS,body:not(.admin) #ppl{display:none}
+.plist{list-style:none;margin:0 0 12px;padding:0;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:10px}.plist li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}.plist li:last-child{border:0}.plist span{flex:1}.plist small{color:var(--mut)}.plist button{min-height:36px}
+.padd{display:flex;gap:8px}.padd input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px}
 .tab.new{color:var(--red);border-color:var(--red)}
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 24px;align-items:flex-end}
 h2{font:400 clamp(32px,5vw,48px)/1.05 Anton,Impact,sans-serif;margin:0;text-transform:uppercase;text-wrap:balance}
@@ -99,6 +101,7 @@ dialog .row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
   <select id="so" aria-label="Trier"><option value="added">Derniers ajoutés</option><option value="fill">Les plus remplis</option><option value="alpha">A → Z</option></select>
   <span class="sp"></span>
   <button id="editS" class="ghost" type="button">Modifier la soirée</button>
+  <button id="ppl" class="ghost" type="button">Gérer les musiciens</button>
  </div>
  <p id="status" class="status" role="status"></p>
  <div class="scroll"><table class="grid" id="grid"></table></div>
@@ -174,7 +177,7 @@ function missing(s){const sl=s.slots||{},f=i=>names(sl[i]).length>0,m=[];
  if(!f('Chant')&&!f('Chant 2'))m.push('chant');
  [['Batterie','batterie'],['Basse','basse'],['Guitare Rythmique','guitare rythmique'],['Guitare Solo','guitare solo'],['Clavier','clavier']].forEach(([i,l])=>{if(!f(i))m.push(l)});return m}
 const fill=s=>Object.values(s.slots||{}).filter(v=>names(v).length).length;
-function allNames(){const set=new Set(people);songs.forEach(s=>Object.values(s.slots||{}).forEach(v=>names(v).forEach(n=>set.add(n))));if(me)set.add(me);return [...set].sort((a,b)=>a.localeCompare(b,'fr'))}
+function allNames(){const set=new Set(people);if(me)set.add(me);return [...set].sort((a,b)=>a.localeCompare(b,'fr'))}
 
 function ask(title,fields,opts={}){return new Promise(res=>{const d=$('#dlg'),f=$('#dlgForm');let done=false;
  const fin=v=>{if(done)return;done=true;if(d.open)d.close();res(v)};
@@ -299,6 +302,30 @@ const push=(()=>{
   rename(){if(sub)call({action:'subscribe',sub:sub.toJSON(),name:me}).catch(()=>{})},
   notify(id){if(live)call({action:'notify',song:id}).catch(e=>console.error('notify',e))}};
 })();
+
+/* ---------- Gestion des musiciens (admins) ---------- */
+const countSign=n=>[...T.signups.values()].filter(u=>u.name===n).length;
+async function removePerson(n,withSignups){
+ if(withSignups){if(live)ok(await sb.from(P+'signups').delete().eq('name',n));for(const [k,u] of T.signups)if(u.name===n)T.signups.delete(k);saveDemo()}
+ await db.del('people',{name:n})}
+function peopleDlg(){if(!isAdmin())return;const d=$('#dlg'),f=$('#dlgForm');
+ const draw=(msg)=>{const L=[...people].sort((a,b)=>a.localeCompare(b,'fr'));
+  f.innerHTML=`<h3>Musiciens (${L.length})</h3>${msg?`<p class="status">${esc(msg)}</p>`:''}<ul class="plist">${L.map(n=>`<li><span>${esc(n)}</span><small>${countSign(n)} inscr.</small><button type="button" class="danger" data-del="${esc(n)}">Retirer</button></li>`).join('')}</ul>
+  <div class="padd"><input name="nn" placeholder="Ajouter un prénom" maxlength="40" autocomplete="off" aria-label="Prénom à ajouter"><button class="pri">Ajouter</button></div>
+  <div class="row"><span class="sp"></span><button type="button" class="ghost" data-close="1">Fermer</button></div>`;
+  f.onsubmit=async e=>{e.preventDefault();const n=f.elements.nn.value.trim().replace(/\s+/g,' ').slice(0,40);if(!n)return;
+   if(people.some(x=>norm(x)===norm(n)))return draw('« '+n+' » est déjà dans la liste.');
+   try{await db.ins('people',[{name:n}]);refresh();draw('« '+n+' » ajouté.')}catch(err){fail(err);draw()}};
+  f.querySelector('[data-close]').onclick=()=>{d.close()};
+  f.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>confirmPerson(b.dataset.del))};
+ const confirmPerson=n=>{const c=countSign(n);
+  f.innerHTML=`<h3>Retirer ${esc(n)} ?</h3><p>${esc(n)} ne sera plus proposé dans « Je suis ».</p>`+(c?`<p>Il ou elle est inscrit(e) sur <b>${c}</b> instrument${c>1?'s':''} dans les morceaux. Tu peux garder ces inscriptions visibles, ou les effacer de tous les morceaux (impossible à annuler).</p>`:'')+
+   `<div class="row"><button type="button" class="ghost" data-a="back">Annuler</button><span class="sp"></span>${c?`<button type="button" class="danger" data-a="all">Retirer et effacer ses ${c} inscription${c>1?'s':''}</button>`:''}<button type="button" class="pri" data-a="keep">${c?'Retirer, garder les inscriptions':'Retirer'}</button></div>`;
+  f.onsubmit=e=>e.preventDefault();
+  f.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const a=b.dataset.a;if(a==='back')return draw();
+   try{await removePerson(n,a==='all');refresh();draw('« '+n+' » retiré'+(a==='all'?', inscriptions effacées.':'.'))}catch(err){fail(err);draw()}})};
+ draw();d.oncancel=null;if(!d.open)d.showModal()}
+$('#ppl').onclick=peopleDlg;
 
 function refresh(){
  soirees=[...T.soirees.values()].map(d=>({id:d.id,name:String(d.name||'Soirée'),date:String(d.day||''),order:d.ord||0,link:String(d.link||''),pool:!!d.pool,instruments:Array.isArray(d.instruments)&&d.instruments.length?d.instruments.map(String):DEF_INST}));
