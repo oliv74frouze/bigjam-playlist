@@ -371,6 +371,20 @@ async function importSheet(file){
 $('#csvB').onclick=()=>{$('#csvF').value='';$('#csvF').click()};
 $('#csvF').onchange=e=>{const f=e.target.files[0];if(f)importSheet(f)};
 
+/* ---------- Mise à jour automatique ----------
+   Une icône d'écran d'accueil ou un onglet resté ouvert garde l'ancienne page en mémoire.
+   La page compare sa version à version.json et se recharge d'elle-même, jamais pendant une saisie. */
+const BUILD="2026-12-26-3";let newBuild=null;
+function tryReload(){if(!newBuild)return;const a=document.activeElement;
+ const busy=$('#dlg').open||($('#nt').value.trim()!=='')||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName));
+ if(busy)return;location.replace(location.pathname+'?v='+encodeURIComponent(newBuild)+location.hash)}
+async function checkVersion(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+ if(j&&j.v&&String(j.v)!==BUILD){newBuild=String(j.v);tryReload()}}catch(e){}}
+setInterval(checkVersion,60000);setInterval(tryReload,5000);
+addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
+addEventListener('pageshow',e=>{if(e.persisted)checkVersion()});
+checkVersion();
+
 function refresh(){
  soirees=[...T.soirees.values()].map(d=>({id:d.id,name:String(d.name||'Soirée'),date:String(d.day||''),order:d.ord||0,link:String(d.link||''),pool:!!d.pool,instruments:Array.isArray(d.instruments)&&d.instruments.length?d.instruments.map(String):DEF_INST}));
  people=[...T.people.keys()];
